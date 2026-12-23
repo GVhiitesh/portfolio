@@ -6,6 +6,7 @@ import { ARCH_TEXTURE_URL, EXHIBITS, type Exhibit } from '../../data/exhibits';
 import { createSpotlightTexture, createWallTexture, createWoodTextures } from './proceduralTextures';
 import { WaterSurface } from './WaterSurface';
 import { OrangerieRoom } from './OrangerieRoom';
+import { EnchantedTableAndBook } from './EnchantedTableAndBook';
 
 interface HallwaySceneProps {
   scrollProgressRef: React.MutableRefObject<number>;
@@ -22,8 +23,8 @@ const WALL_TOP_Y = 7.6;
 const FLOOR_Y = -2.0;
 const WATER_HALF_W = 3.92;
 const WALKWAY_W = CORRIDOR_HALF_W - WATER_HALF_W; // 1.68
-const CORRIDOR_LEN = 31.5;
-const ORANGERIE_CENTER_Z = -39.6; // Directly behind the arched doorway!
+const CORRIDOR_LEN = 38.0;
+const ORANGERIE_CENTER_Z = -46.1; // Directly behind the arched doorway!
 const WALL_H = WALL_TOP_Y - FLOOR_Y;
 const WALL_CENTER_Y = (WALL_TOP_Y + FLOOR_Y) * 0.5;
 
@@ -190,7 +191,7 @@ function FarArchWall() {
     const outerW = CORRIDOR_HALF_W * 2;
     const archW = 4.3;
     const archHalfW = archW * 0.5;
-    const archSpringY = FLOOR_Y + 2.25;
+    const archSpringY = FLOOR_Y + 3.05;
 
     const shape = new THREE.Shape();
     shape.moveTo(-outerW * 0.5, FLOOR_Y - 0.2);
@@ -209,11 +210,11 @@ function FarArchWall() {
     shape.holes.push(hole);
 
     const geo = new THREE.ExtrudeGeometry(shape, {
-      depth: 0.42,
+      depth: 0.68,
       bevelEnabled: true,
       bevelSegments: 2,
-      bevelSize: 0.03,
-      bevelThickness: 0.03,
+      bevelSize: 0.035,
+      bevelThickness: 0.035,
     });
 
     return { wallGeometry: geo };
@@ -226,23 +227,26 @@ function FarArchWall() {
         <meshStandardMaterial color="#111e34" roughness={0.86} metalness={0.08} />
       </mesh>
 
-      {/* Architectural Vertical Wall Piers / Seams Flanking the Doorway */}
-      <mesh position={[-3.35, WALL_CENTER_Y, 0.46]}>
-        <boxGeometry args={[0.05, WALL_H, 0.08]} />
-        <meshStandardMaterial color="#060b14" roughness={0.9} metalness={0.1} />
-      </mesh>
-      <mesh position={[3.35, WALL_CENTER_Y, 0.46]}>
-        <boxGeometry args={[0.05, WALL_H, 0.08]} />
-        <meshStandardMaterial color="#060b14" roughness={0.9} metalness={0.1} />
-      </mesh>
+      {/* Vertical Recessed Architectural Panel Seams Rising Above & Flanking the Arch */}
+      {[-3.35, 0, 3.35].map((sx, idx) => (
+        <mesh key={idx} position={[sx, sx === 0 ? WALL_CENTER_Y + 3.6 : WALL_CENTER_Y, 0.71]}>
+          <boxGeometry args={[0.045, sx === 0 ? WALL_H * 0.5 : WALL_H, 0.06]} />
+          <meshStandardMaterial color="#060b14" roughness={0.9} metalness={0.1} />
+        </mesh>
+      ))}
       {/* Corner Pilasters Connecting Side Walls to Back Wall Beside the Door */}
-      <mesh position={[-CORRIDOR_HALF_W + 0.18, WALL_CENTER_Y, 0.42]}>
-        <boxGeometry args={[0.36, WALL_H, 0.24]} />
+      <mesh position={[-CORRIDOR_HALF_W + 0.18, WALL_CENTER_Y, 0.68]}>
+        <boxGeometry args={[0.36, WALL_H, 0.26]} />
         <meshStandardMaterial color="#0f1b2f" roughness={0.84} metalness={0.1} />
       </mesh>
-      <mesh position={[CORRIDOR_HALF_W - 0.18, WALL_CENTER_Y, 0.42]}>
-        <boxGeometry args={[0.36, WALL_H, 0.24]} />
+      <mesh position={[CORRIDOR_HALF_W - 0.18, WALL_CENTER_Y, 0.68]}>
+        <boxGeometry args={[0.36, WALL_H, 0.26]} />
         <meshStandardMaterial color="#0f1b2f" roughness={0.84} metalness={0.1} />
+      </mesh>
+      {/* Subtle Luminous Misty Water-Lilies Arch Glow (fog: false so it glows clearly from entrance!) */}
+      <mesh position={[0, FLOOR_Y + 2.85, -0.18]}>
+        <planeGeometry args={[4.4, 6.2]} />
+        <meshBasicMaterial color="#7e8ea0" transparent opacity={0.22} fog={false} depthWrite={false} />
       </mesh>
     </group>
   );
@@ -329,7 +333,8 @@ export function HallwayScene({
   reducedMotion,
 }: HallwaySceneProps) {
   const { camera, pointer, size } = useThree();
-  const smoothZRef = useRef(0);
+  const smoothProgressRef = useRef(0);
+  const openProgressRef = useRef(0);
   const smoothMouseRef = useRef({ x: 0, y: 0 });
 
   // GSAP-animated camera fly-to state (0 = hallway scroll mode, 1 = focused straight-on painting!)
@@ -429,58 +434,129 @@ export function HallwayScene({
   }, [woodTextures, wallTexture, spotTexture]);
 
   useFrame(() => {
-    // Scroll range 0..1 drives camera physically from z=0 THROUGH the archway (z=-31.5) into the Orangerie room (z=-35.8)!
-    const targetZ = -scrollProgressRef.current * 35.8;
-    smoothZRef.current += (targetZ - smoothZRef.current) * 0.085;
+    // Silky, weighted camera dolly smoothing (no abrupt acceleration or snapping)
+    const targetP = THREE.MathUtils.clamp(scrollProgressRef.current, 0, 1);
+    smoothProgressRef.current += (targetP - smoothProgressRef.current) * (reducedMotion ? 1 : 0.048);
+    const p = smoothProgressRef.current;
+
+    // Drive real 3D book opening slowly during p ∈ [0.73, 0.89] (after brief anticipation pause)
+    const bookOpen = THREE.MathUtils.clamp((p - 0.73) / 0.16, 0, 1);
+    openProgressRef.current = bookOpen;
 
     const targetMx = reducedMotion ? 0 : pointer.x;
     const targetMy = reducedMotion ? 0 : pointer.y;
     smoothMouseRef.current.x += (targetMx - smoothMouseRef.current.x) * 0.06;
     smoothMouseRef.current.y += (targetMy - smoothMouseRef.current.y) * 0.06;
 
-    const hallPosX = smoothMouseRef.current.x * 0.28;
-    const hallPosY = 0.06 + smoothMouseRef.current.y * 0.14;
-    const hallPosZ = smoothZRef.current;
+    // Compute smooth multi-phase camera path (hallway -> archway -> table -> 90° top-down book zoom!)
+    let px = 0;
+    let py = 0.06;
+    let pz = 0;
+    let lx = 0;
+    let ly = -0.05;
+    let lz = -12;
 
-    const hallLookX = smoothMouseRef.current.x * 0.18;
-    const hallLookY = -0.05 + smoothMouseRef.current.y * 0.1;
-    const hallLookZ = smoothZRef.current - 12;
+    if (p <= 0.56) {
+      // Phase 1: Existing 3D museum hallway
+      const t = p / 0.56;
+      pz = THREE.MathUtils.lerp(0, -37.0, t);
+      py = 0.06;
+      lz = pz - 12;
+      ly = -0.05;
+      px = smoothMouseRef.current.x * 0.28;
+      py += smoothMouseRef.current.y * 0.14;
+      lx = smoothMouseRef.current.x * 0.18;
+      ly += smoothMouseRef.current.y * 0.1;
+    } else if (p <= 0.68) {
+      // Phase 2: Pass through open archway into curved Orangerie room
+      const t = (p - 0.56) / 0.12;
+      const e = t * t * (3 - 2 * t);
+      pz = THREE.MathUtils.lerp(-37.0, -42.7, e);
+      py = THREE.MathUtils.lerp(0.06, -0.04, e);
+      lx = smoothMouseRef.current.x * 0.14 * (1 - e);
+      ly = THREE.MathUtils.lerp(-0.05, -0.95, e);
+      lz = THREE.MathUtils.lerp(-49.0, ORANGERIE_CENTER_Z, e);
+    } else if (p <= 0.78) {
+      // Phase 3: Cinematic approach to the central enchanted table & book
+      const t = (p - 0.68) / 0.10;
+      const e = t * t * (3 - 2 * t);
+      pz = THREE.MathUtils.lerp(-42.7, -44.65, e);
+      py = THREE.MathUtils.lerp(-0.04, -0.22, e);
+      lx = 0;
+      ly = THREE.MathUtils.lerp(-0.95, -1.04, e);
+      lz = ORANGERIE_CENTER_Z;
+    } else if (p <= 0.88) {
+      // Phase 4: Book opens physically while camera begins elevating toward overhead arc
+      const t = (p - 0.78) / 0.10;
+      const e = t * t * (3 - 2 * t);
+      pz = THREE.MathUtils.lerp(-44.65, -45.35, e);
+      py = THREE.MathUtils.lerp(-0.22, 0.28, e);
+      lx = 0;
+      ly = THREE.MathUtils.lerp(-1.04, -1.02, e);
+      lz = ORANGERIE_CENTER_Z;
+    } else {
+      // Phase 5: Smooth 90° vertical top-down view framing open book at ~75-85% of viewport!
+      const t = THREE.MathUtils.clamp((p - 0.88) / 0.10, 0, 1);
+      const e = t * t * (3 - 2 * t);
+      // Slight 0.004 Z offset preserves crisp upright screen orientation with zero gimbal flip
+      pz = THREE.MathUtils.lerp(-45.35, ORANGERIE_CENTER_Z + 0.004, e);
+      py = THREE.MathUtils.lerp(0.28, -0.32, e);
+      lx = 0;
+      ly = -1.02;
+      lz = ORANGERIE_CENTER_Z;
+    }
 
     const b = flyRef.current.blend;
     camera.position.set(
-      THREE.MathUtils.lerp(hallPosX, flyRef.current.px + smoothMouseRef.current.x * 0.12, b),
-      THREE.MathUtils.lerp(hallPosY, flyRef.current.py + smoothMouseRef.current.y * 0.08, b),
-      THREE.MathUtils.lerp(hallPosZ, flyRef.current.pz, b)
+      THREE.MathUtils.lerp(px, flyRef.current.px + smoothMouseRef.current.x * 0.12, b),
+      THREE.MathUtils.lerp(py, flyRef.current.py + smoothMouseRef.current.y * 0.08, b),
+      THREE.MathUtils.lerp(pz, flyRef.current.pz, b)
     );
     camera.lookAt(
-      THREE.MathUtils.lerp(hallLookX, flyRef.current.lx, b),
-      THREE.MathUtils.lerp(hallLookY, flyRef.current.ly, b),
-      THREE.MathUtils.lerp(hallLookZ, flyRef.current.lz, b)
+      THREE.MathUtils.lerp(lx, flyRef.current.lx, b),
+      THREE.MathUtils.lerp(ly, flyRef.current.ly, b),
+      THREE.MathUtils.lerp(lz, flyRef.current.lz, b)
     );
   });
 
-  // Recessed architectural wall panel grooves matching the 3 spacious pairs
-  const panelGrooveZ = [-4.6, -12.9, -21.5, -28.6];
+  // Recessed architectural wall panel grooves (6 vertical seams per wall, 2 extra for added rhythm)
+  const panelGrooveZ = [-3.0, -11.5, -16.8, -23.2, -28.5, -34.8];
 
   return (
     <>
       <color attach="background" args={['#040812']} />
-      <fog attach="fog" args={['#040812', 18, 44]} />
+      <fog attach="fog" args={['#040812', 26, 62]} />
 
-      {/* Reference-matched Slate-Blue & Warm Gallery Lighting */}
-      <ambientLight intensity={0.85} color="#a4c0ed" />
-      <hemisphereLight args={['#385588', '#52341f', 0.95]} />
+      {/* Reference-matched Dramatic Slate-Blue & Warm Gallery Lighting */}
+      <ambientLight intensity={0.55} color="#7e9ec9" />
+      <hemisphereLight args={['#263c66', '#4a2d18', 0.62]} />
 
-      {/* Warm golden light pools washing the 3 pairs of paintings & teak walkways */}
-      {[-8.6, -17.2, -25.8].map((pz, i) => (
-        <pointLight
-          key={i}
-          position={[0, 1.15, pz]}
-          color="#ffdea6"
-          intensity={17}
-          distance={19}
-          decay={1.6}
-        />
+      {/* Focused warm golden light pools washing each painting & honey-oak walkway with dark moody gaps between */}
+      {[-8.5, -20.0, -31.5].map((pz, i) => (
+        <group key={i}>
+          <pointLight
+            position={[0, 1.05, pz]}
+            color="#ffdca0"
+            intensity={28}
+            distance={16.5}
+            decay={1.5}
+          />
+          {/* Subtle warm bounce lighting the wooden walkway directly under each picture */}
+          <pointLight
+            position={[-4.55, -0.85, pz]}
+            color="#ffdfb0"
+            intensity={7.5}
+            distance={9.5}
+            decay={1.45}
+          />
+          <pointLight
+            position={[4.55, -0.85, pz]}
+            color="#ffdfb0"
+            intensity={7.5}
+            distance={9.5}
+            decay={1.45}
+          />
+        </group>
       ))}
 
       {/* Cool misty-blue glow radiating softly from the arched opening */}
@@ -518,19 +594,39 @@ export function HallwayScene({
         <meshStandardMaterial map={wallTexture} roughness={0.88} metalness={0.08} />
       </mesh>
 
-      {/* Crisp Vertical Wall Panel Seams */}
+      {/* Sleek Vertical Wall Panel Seams with Subtle 3D Recessed Depth */}
       {panelGrooveZ.map((pz, i) => (
         <group key={i}>
-          <mesh position={[-CORRIDOR_HALF_W + 0.025, WALL_CENTER_Y, pz]}>
-            <boxGeometry args={[0.04, WALL_H, 0.055]} />
-            <meshStandardMaterial color="#060b14" roughness={0.9} metalness={0.1} />
-          </mesh>
-          <mesh position={[CORRIDOR_HALF_W - 0.025, WALL_CENTER_Y, pz]}>
-            <boxGeometry args={[0.04, WALL_H, 0.055]} />
-            <meshStandardMaterial color="#060b14" roughness={0.9} metalness={0.1} />
-          </mesh>
+          {([-1, 1] as const).map((side) => (
+            <group key={side} position={[side * (CORRIDOR_HALF_W - 0.022), WALL_CENTER_Y, pz]}>
+              {/* Dark slender recessed central shadow groove */}
+              <mesh position={[0, 0, 0]}>
+                <boxGeometry args={[0.045, WALL_H, 0.036]} />
+                <meshStandardMaterial color="#02050a" roughness={0.96} metalness={0.05} />
+              </mesh>
+              {/* Subtle beveled side trim ridges catching grazing gallery light */}
+              <mesh position={[-side * 0.02, 0, -0.032]}>
+                <boxGeometry args={[0.02, WALL_H, 0.026]} />
+                <meshStandardMaterial color="#121e33" roughness={0.72} metalness={0.14} />
+              </mesh>
+              <mesh position={[-side * 0.02, 0, 0.032]}>
+                <boxGeometry args={[0.02, WALL_H, 0.026]} />
+                <meshStandardMaterial color="#121e33" roughness={0.72} metalness={0.14} />
+              </mesh>
+            </group>
+          ))}
         </group>
       ))}
+
+      {/* Grounded Dark Slate-Charcoal Baseboard / Skirting Along Both Side Walls */}
+      <mesh position={[-CORRIDOR_HALF_W + 0.045, FLOOR_Y + 0.1, -CORRIDOR_LEN * 0.5]}>
+        <boxGeometry args={[0.09, 0.2, CORRIDOR_LEN]} />
+        <meshStandardMaterial color="#1f2f4a" roughness={0.44} metalness={0.22} />
+      </mesh>
+      <mesh position={[CORRIDOR_HALF_W - 0.045, FLOOR_Y + 0.1, -CORRIDOR_LEN * 0.5]}>
+        <boxGeometry args={[0.09, 0.2, CORRIDOR_LEN]} />
+        <meshStandardMaterial color="#1f2f4a" roughness={0.44} metalness={0.22} />
+      </mesh>
 
       {/* Night-Sky Ceiling + Twinkling Stars */}
       <mesh position={[0, WALL_TOP_Y, -CORRIDOR_LEN * 0.5]} rotation={[Math.PI / 2, 0, 0]}>
@@ -550,8 +646,10 @@ export function HallwayScene({
           map={woodTextures.map}
           bumpMap={woodTextures.bumpMap}
           bumpScale={0.035}
-          roughness={0.48}
-          metalness={0.1}
+          emissive="#4a2b16"
+          emissiveIntensity={0.22}
+          roughness={0.46}
+          metalness={0.12}
         />
       </mesh>
       <mesh
@@ -564,8 +662,10 @@ export function HallwayScene({
           map={woodTextures.map}
           bumpMap={woodTextures.bumpMap}
           bumpScale={0.035}
-          roughness={0.48}
-          metalness={0.1}
+          emissive="#4a2b16"
+          emissiveIntensity={0.22}
+          roughness={0.46}
+          metalness={0.12}
         />
       </mesh>
 
@@ -594,6 +694,14 @@ export function HallwayScene({
       {/* REAL 3D Curved Orangerie Oval Mural Room Directly Behind the Archway! */}
       <OrangerieRoom
         archTexture={archTexture}
+        floorY={FLOOR_Y - 0.02}
+        centerZ={ORANGERIE_CENTER_Z}
+        reducedMotion={reducedMotion}
+      />
+
+      {/* Central Enchanted Pedestal Table + Real 3D Opening Hardcover Portfolio Book */}
+      <EnchantedTableAndBook
+        openProgressRef={openProgressRef}
         floorY={FLOOR_Y - 0.02}
         centerZ={ORANGERIE_CENTER_Z}
         reducedMotion={reducedMotion}

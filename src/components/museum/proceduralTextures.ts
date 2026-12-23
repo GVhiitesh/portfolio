@@ -25,61 +25,75 @@ export function createWoodTextures(): { map: THREE.CanvasTexture; bumpMap: THREE
   bCtx.fillStyle = '#808080';
   bCtx.fillRect(0, 0, width, height);
 
-  const plankCols = 4;
+  const plankCols = 6;
   const plankW = width / plankCols;
 
   for (let col = 0; col < plankCols; col++) {
     const x = col * plankW;
-    const toneShift = (pseudoRand(col * 9.3) - 0.5) * 28;
-    const baseR = Math.round(112 + toneShift);
-    const baseG = Math.round(68 + toneShift * 0.65);
-    const baseB = Math.round(42 + toneShift * 0.45);
+    const toneShift = (pseudoRand(col * 9.3) - 0.5) * 20;
+    const baseR = Math.round(146 + toneShift);
+    const baseG = Math.round(92 + toneShift * 0.62);
+    const baseB = Math.round(56 + toneShift * 0.44);
 
     cCtx.fillStyle = `rgb(${baseR}, ${baseG}, ${baseB})`;
     cCtx.fillRect(x, 0, plankW, height);
 
-    // Subtle organic horizontal-to-vertical wood grain streaks
-    for (let g = 0; g < 42; g++) {
+    // Subtle organic wood grain streaks running along the length of each plank
+    for (let g = 0; g < 36; g++) {
       const gx = x + pseudoRand(col * 57 + g * 13.7) * plankW;
-      const alpha = 0.05 + pseudoRand(col * 19 + g * 7.1) * 0.09;
+      const alpha = 0.045 + pseudoRand(col * 19 + g * 7.1) * 0.075;
       cCtx.strokeStyle =
-        g % 2 === 0 ? `rgba(24, 12, 6, ${alpha})` : `rgba(175, 118, 76, ${alpha * 0.85})`;
-      cCtx.lineWidth = 0.8 + pseudoRand(g * 3.3) * 1.6;
+        g % 2 === 0 ? `rgba(28, 14, 6, ${alpha})` : `rgba(190, 128, 82, ${alpha * 0.78})`;
+      cCtx.lineWidth = 0.7 + pseudoRand(g * 3.3) * 1.3;
       cCtx.beginPath();
       cCtx.moveTo(gx, 0);
       cCtx.bezierCurveTo(
-        gx + (pseudoRand(g * 2.1) - 0.5) * 8,
+        gx + (pseudoRand(g * 2.1) - 0.5) * 6,
         height * 0.33,
-        gx + (pseudoRand(g * 4.7) - 0.5) * 8,
+        gx + (pseudoRand(g * 4.7) - 0.5) * 6,
         height * 0.66,
         gx,
         height
       );
       cCtx.stroke();
 
-      bCtx.strokeStyle = g % 2 === 0 ? 'rgba(35,35,35,0.28)' : 'rgba(215,215,215,0.18)';
-      bCtx.lineWidth = 1;
+      bCtx.strokeStyle = g % 2 === 0 ? 'rgba(42,42,42,0.22)' : 'rgba(205,205,205,0.16)';
+      bCtx.lineWidth = 0.9;
       bCtx.beginPath();
       bCtx.moveTo(gx, 0);
       bCtx.lineTo(gx, height);
       bCtx.stroke();
     }
 
-    // Crisp dark vertical plank seam
-    cCtx.fillStyle = 'rgba(12, 6, 3, 0.94)';
-    cCtx.fillRect(x, 0, 2.8, height);
-    bCtx.fillStyle = '#121212';
-    bCtx.fillRect(x, 0, 3.2, height);
+    // Crisp dark longitudinal plank groove + subtle light beveled edge highlight
+    cCtx.fillStyle = 'rgba(10, 5, 2, 0.96)';
+    cCtx.fillRect(x, 0, 3.2, height);
+    cCtx.fillStyle = 'rgba(210, 152, 102, 0.32)';
+    cCtx.fillRect(x + 3.2, 0, 1.4, height);
 
-    // Cross-plank butt joints (matching reference slatted walkways)
-    const jointCount = 3;
-    for (let j = 0; j < jointCount; j++) {
-      const jy = ((j / jointCount + pseudoRand(col * 11 + j * 5.5) * 0.25) % 1) * height;
-      cCtx.fillStyle = 'rgba(14, 7, 3, 0.88)';
-      cCtx.fillRect(x, jy, plankW, 2.4);
-      bCtx.fillStyle = '#181818';
-      bCtx.fillRect(x, jy, plankW, 2.6);
-    }
+    bCtx.fillStyle = '#0c0c0c';
+    bCtx.fillRect(x, 0, 3.6, height);
+    bCtx.fillStyle = '#d4d4d4';
+    bCtx.fillRect(x + 3.6, 0, 1.6, height);
+
+    // Staggered cross-plank butt joints with crisp dark groove & subtle chamfered highlight
+    const jointOffsets = [0.16, 0.5, 0.84];
+    jointOffsets.forEach((baseOff, j) => {
+      const stagger = ((col * 0.145) + (j % 2 === 0 ? 0.0 : 0.06)) % 1;
+      const jy = ((baseOff + stagger) % 1) * height;
+
+      // Dark recessed butt joint seam
+      cCtx.fillStyle = 'rgba(12, 6, 2, 0.92)';
+      cCtx.fillRect(x, jy, plankW, 3.0);
+      // Warm light highlight lip catching the gallery light
+      cCtx.fillStyle = 'rgba(218, 162, 112, 0.42)';
+      cCtx.fillRect(x, jy + 3.0, plankW, 1.5);
+
+      bCtx.fillStyle = '#101010';
+      bCtx.fillRect(x, jy, plankW, 3.2);
+      bCtx.fillStyle = '#dcdcdc';
+      bCtx.fillRect(x, jy + 3.2, plankW, 1.8);
+    });
   }
 
   const map = new THREE.CanvasTexture(colorCanvas);

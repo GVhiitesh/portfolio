@@ -72,53 +72,53 @@ const WATER_FRAGMENT_SHADER = /* glsl */ `
     float n2 = fbm(flowUv * 3.6 - vec2(uTime * 0.06, uTime * 0.11));
     float rippleWave = (n1 - 0.5) * 0.7 + (n2 - 0.5) * 0.3;
 
-    // Very dark obsidian water base (like Monet 100 Years canal)
-    vec3 obsidian = vec3(0.012, 0.018, 0.028);
-    vec3 deepSlate = vec3(0.028, 0.042, 0.060);
-    vec3 color = mix(obsidian, deepSlate, distFactor * 0.75);
+    // Very dark high-contrast obsidian water base (matching Monet 100 canal)
+    vec3 obsidian = vec3(0.008, 0.011, 0.018);
+    vec3 deepSlate = vec3(0.018, 0.028, 0.042);
+    vec3 color = mix(obsidian, deepSlate, distFactor * 0.65);
 
     // 1. Crisp wavy vertical reflection of the distant arched vista pouring down center
     if (uHasArch > 0.5) {
-      float archSway = sin(vWorldPos.z * 1.8 - uTime * 1.15) * 0.032 + rippleWave * 0.08;
+      float archSway = sin(vWorldPos.z * 1.9 - uTime * 1.1) * 0.036 + rippleWave * 0.075;
       vec2 reflUv;
       reflUv.x = clamp(0.5 + xCentered * 0.72 + archSway, 0.02, 0.98);
       reflUv.y = clamp(0.92 - distFactor * 0.72 + rippleWave * 0.04, 0.05, 0.92);
       vec3 archCol = texture2D(uArchTex, reflUv).rgb;
-      float centerWidth = 0.52 - 0.18 * (1.0 - distFactor);
-      float archMask = smoothstep(0.05, 0.92, distFactor) * (1.0 - smoothstep(centerWidth * 0.55, centerWidth, abs(xCentered + archSway * 0.6)));
-      color += archCol * archMask * (0.48 + 0.16 * n1);
+      float centerWidth = 0.48 - 0.16 * (1.0 - distFactor);
+      float archMask = smoothstep(0.04, 0.92, distFactor) * (1.0 - smoothstep(centerWidth * 0.52, centerWidth, abs(xCentered + archSway * 0.6)));
+      color += archCol * archMask * (0.62 + 0.16 * n1);
     }
 
-    // 2. Signature vertical wavy S-curve golden reflections along left & right edges under each painting
+    // 2. Crisp wavy S-curve golden reflections along left & right edges under each painting
     float edgeBandPos = 0.74;
-    float sCurve = sin(vWorldPos.z * 1.35 + uTime * 0.75 + rippleWave * 3.0) * 0.055;
+    float sCurve = sin(vWorldPos.z * 1.45 + uTime * 0.75 + rippleWave * 2.8) * 0.055;
     float dEdge = abs(abs(xCentered + sCurve * 0.5) - edgeBandPos);
-    float ribbonMask = exp(-(dEdge * dEdge) / 0.014);
+    float ribbonMask = exp(-(dEdge * dEdge) / 0.011);
 
     // Modulate intensity along Z to echo the 3 pairs of framed paintings
     float pZ[3];
-    pZ[0] = -8.6;
-    pZ[1] = -17.2;
-    pZ[2] = -25.8;
+    pZ[0] = -8.5;
+    pZ[1] = -20.0;
+    pZ[2] = -31.5;
     float paintGlow = 0.0;
     for (int i = 0; i < 3; i++) {
       float dz = abs(vWorldPos.z - pZ[i]);
-      paintGlow += exp(-(dz * dz) / 3.8);
+      paintGlow += exp(-(dz * dz) / 4.0);
     }
-    vec3 goldRefl = mix(vec3(0.76, 0.58, 0.34), vec3(0.92, 0.80, 0.56), n2);
-    color += goldRefl * ribbonMask * (0.20 + 0.55 * paintGlow) * (0.6 + 0.5 * n1);
+    vec3 goldRefl = mix(vec3(0.84, 0.64, 0.36), vec3(0.96, 0.84, 0.58), n2);
+    color += goldRefl * ribbonMask * (0.28 + 0.68 * paintGlow) * (0.65 + 0.45 * n1);
 
     // Soft secondary sage/blue paint reflection smear right beside the gold ribbons
     float dEdgeInner = abs(abs(xCentered + sCurve * 0.65) - (edgeBandPos - 0.14));
-    float innerRibbon = exp(-(dEdgeInner * dEdgeInner) / 0.018);
-    color += vec3(0.32, 0.44, 0.42) * innerRibbon * (0.14 + 0.25 * paintGlow);
+    float innerRibbon = exp(-(dEdgeInner * dEdgeInner) / 0.015);
+    color += vec3(0.36, 0.48, 0.46) * innerRibbon * (0.16 + 0.28 * paintGlow);
 
     // 3. Crisp cream-gold organic ripple lace across obsidian water (zero white horizon speckles)
     float laceInput = n1 * 4.2 + n2 * 2.4;
-    float crest = smoothstep(0.93, 0.995, abs(sin(laceInput * 3.14159)));
-    float nearMask = smoothstep(0.56, 0.02, distFactor);
-    vec3 laceColor = mix(vec3(0.42, 0.39, 0.33), vec3(0.76, 0.65, 0.44), ribbonMask);
-    color += laceColor * crest * (0.30 * nearMask);
+    float crest = smoothstep(0.915, 0.992, abs(sin(laceInput * 3.14159)));
+    float nearMask = smoothstep(0.58, 0.02, distFactor);
+    vec3 laceColor = mix(vec3(0.54, 0.49, 0.38), vec3(0.84, 0.72, 0.48), ribbonMask);
+    color += laceColor * crest * (0.38 * nearMask);
 
     // Subtle dark contact AO shadow right along both wooden walkway edges
     float edgeAO = 1.0 - 0.62 * smoothstep(0.88, 1.0, abs(xCentered));
@@ -146,6 +146,33 @@ export function WaterSurface({
 }: WaterSurfaceProps) {
   const materialRef = useRef<THREE.ShaderMaterial>(null);
   const lilyRefs = useRef<Array<THREE.Group | null>>([]);
+
+  // Sculpted tapered curved lotus petal geometry (realistic pointed teardrop silhouette)
+  const petalGeometry = useMemo(() => {
+    const s = new THREE.Shape();
+    s.moveTo(0, 0);
+    s.bezierCurveTo(0.28, 0.18, 0.34, 0.62, 0, 1.0);
+    s.bezierCurveTo(-0.34, 0.62, -0.28, 0.18, 0, 0);
+    const geo = new THREE.ExtrudeGeometry(s, {
+      depth: 0.035,
+      bevelEnabled: true,
+      bevelThickness: 0.014,
+      bevelSize: 0.014,
+      bevelSegments: 2,
+      curveSegments: 10,
+    });
+    // Curve the petal slightly upward along its length like a real water lily petal
+    const pos = geo.attributes.position;
+    for (let i = 0; i < pos.count; i++) {
+      const y = pos.getY(i);
+      const x = pos.getX(i);
+      const z = pos.getZ(i);
+      const cup = (y * y) * 0.22 + (x * x) * 0.35;
+      pos.setZ(i, z + cup);
+    }
+    geo.computeVertexNormals();
+    return geo;
+  }, []);
 
   // Curated lush placement echoing the reference video (fewer, larger, dramatic pink lotus blooms!)
   const lilies = useMemo<LilyDef[]>(() => {
@@ -239,69 +266,114 @@ export function WaterSurface({
             <meshStandardMaterial color="#182b20" roughness={0.62} metalness={0.05} />
           </mesh>
 
-          {/* Outer + Inner Tiered Lotus Petals */}
+          {/* 3-Tiered Sculpted Pink/Blush Lotus Petals */}
           {lily.hasBloom && (
-            <group position={[0, 0.04, 0]}>
-              {/* Outer 8 broad blush petals */}
+            <group position={[0, 0.03, 0]}>
+              {/* Outer 8 wide softly-opened blush petals */}
               {Array.from({ length: 8 }).map((_, k) => {
                 const ang = (k / 8) * Math.PI * 2;
                 return (
                   <mesh
                     key={`o-${k}`}
+                    geometry={petalGeometry}
                     position={[
-                      Math.cos(ang) * lily.radius * 0.34,
+                      Math.cos(ang) * lily.radius * 0.08,
                       0,
-                      Math.sin(ang) * lily.radius * 0.34,
+                      Math.sin(ang) * lily.radius * 0.08,
                     ]}
-                    rotation={[0.92, -ang + Math.PI / 2, 0]}
-                    scale={[0.78, 0.32, 1.45]}
+                    rotation={[-1.08, -ang + Math.PI / 2, 0]}
+                    scale={lily.radius * 0.56}
                   >
-                    <sphereGeometry args={[lily.radius * 0.2, 8, 8]} />
                     <meshStandardMaterial
-                      color={k % 2 === 0 ? '#eab0c0' : '#f7cfd9'}
-                      emissive="#582635"
-                      emissiveIntensity={0.42}
-                      roughness={0.42}
-                    />
-                  </mesh>
-                );
-              })}
-
-              {/* Inner 6 upright pale pink petals */}
-              {Array.from({ length: 6 }).map((_, k) => {
-                const ang = (k / 6) * Math.PI * 2 + 0.35;
-                return (
-                  <mesh
-                    key={`i-${k}`}
-                    position={[
-                      Math.cos(ang) * lily.radius * 0.2,
-                      0.04,
-                      Math.sin(ang) * lily.radius * 0.2,
-                    ]}
-                    rotation={[0.52, -ang + Math.PI / 2, 0]}
-                    scale={[0.68, 0.36, 1.25]}
-                  >
-                    <sphereGeometry args={[lily.radius * 0.16, 8, 8]} />
-                    <meshStandardMaterial
-                      color="#fde6ec"
-                      emissive="#724452"
-                      emissiveIntensity={0.38}
+                      color={k % 2 === 0 ? '#e3a1b5' : '#f2c5d2'}
+                      emissive="#4a1e2b"
+                      emissiveIntensity={0.34}
                       roughness={0.38}
                     />
                   </mesh>
                 );
               })}
 
-              {/* Warm Golden Stamen Core */}
-              <mesh position={[0, 0.065, 0]}>
-                <sphereGeometry args={[lily.radius * 0.085, 8, 8]} />
+              {/* Middle 8 rose-blush petals */}
+              {Array.from({ length: 8 }).map((_, k) => {
+                const ang = (k / 8) * Math.PI * 2 + Math.PI / 8;
+                return (
+                  <mesh
+                    key={`m-${k}`}
+                    geometry={petalGeometry}
+                    position={[
+                      Math.cos(ang) * lily.radius * 0.06,
+                      0.025,
+                      Math.sin(ang) * lily.radius * 0.06,
+                    ]}
+                    rotation={[-0.72, -ang + Math.PI / 2, 0]}
+                    scale={lily.radius * 0.46}
+                  >
+                    <meshStandardMaterial
+                      color={k % 2 === 0 ? '#f6d2dc' : '#ecadc0'}
+                      emissive="#5c2838"
+                      emissiveIntensity={0.32}
+                      roughness={0.34}
+                    />
+                  </mesh>
+                );
+              })}
+
+              {/* Inner 6 upright cupped ivory-pink petals */}
+              {Array.from({ length: 6 }).map((_, k) => {
+                const ang = (k / 6) * Math.PI * 2 + 0.35;
+                return (
+                  <mesh
+                    key={`i-${k}`}
+                    geometry={petalGeometry}
+                    position={[
+                      Math.cos(ang) * lily.radius * 0.04,
+                      0.045,
+                      Math.sin(ang) * lily.radius * 0.04,
+                    ]}
+                    rotation={[-0.36, -ang + Math.PI / 2, 0]}
+                    scale={lily.radius * 0.34}
+                  >
+                    <meshStandardMaterial
+                      color="#fff0f4"
+                      emissive="#6e3e4d"
+                      emissiveIntensity={0.3}
+                      roughness={0.32}
+                    />
+                  </mesh>
+                );
+              })}
+
+              {/* Warm Golden Stamen Core + Tiny Stamen Cluster */}
+              <mesh position={[0, 0.075, 0]} scale={[1, 0.72, 1]}>
+                <sphereGeometry args={[lily.radius * 0.095, 10, 10]} />
                 <meshStandardMaterial
-                  color="#f0c862"
-                  emissive="#c49428"
-                  emissiveIntensity={0.75}
-                  roughness={0.32}
+                  color="#f0c85c"
+                  emissive="#c49222"
+                  emissiveIntensity={0.78}
+                  roughness={0.3}
                 />
               </mesh>
+              {Array.from({ length: 8 }).map((_, s) => {
+                const a = (s / 8) * Math.PI * 2;
+                return (
+                  <mesh
+                    key={`st-${s}`}
+                    position={[
+                      Math.cos(a) * lily.radius * 0.11,
+                      0.095,
+                      Math.sin(a) * lily.radius * 0.11,
+                    ]}
+                  >
+                    <cylinderGeometry args={[0.004, 0.004, lily.radius * 0.11, 5]} />
+                    <meshStandardMaterial
+                      color="#ffd978"
+                      emissive="#c49222"
+                      emissiveIntensity={0.65}
+                    />
+                  </mesh>
+                );
+              })}
             </group>
           )}
         </group>

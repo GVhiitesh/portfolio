@@ -30,13 +30,14 @@ export function PaintingOverlay({
   onOpenCatalogue,
   onNavigate,
 }: PaintingOverlayProps) {
-  // 3 Sculptural cream-gold editorial beats echoing live 100yearsmonet.com choreography
-  const beat1Opacity = activeExhibit ? 0 : bandOpacity(scrollProgress, 0.12, 0.19, 0.29, 0.36);
-  const beat2Opacity = activeExhibit ? 0 : bandOpacity(scrollProgress, 0.38, 0.44, 0.54, 0.60);
-  const beat3Opacity = activeExhibit ? 0 : bandOpacity(scrollProgress, 0.62, 0.68, 0.75, 0.81);
-  const horizonOpacity = activeExhibit ? 0 : Math.max(0, Math.min(1, (scrollProgress - 0.88) / 0.1));
+  // 3 Sculptural cream-gold editorial beats synced across hallway segment [0.00 -> 0.56]
+  const beat1Opacity = activeExhibit ? 0 : bandOpacity(scrollProgress, 0.08, 0.14, 0.21, 0.26);
+  const beat2Opacity = activeExhibit ? 0 : bandOpacity(scrollProgress, 0.28, 0.33, 0.39, 0.44);
+  const beat3Opacity = activeExhibit ? 0 : bandOpacity(scrollProgress, 0.46, 0.50, 0.55, 0.60);
+  // Subtle prompt above the central table & book inviting visitor to scroll into it
+  const horizonOpacity = activeExhibit ? 0 : bandOpacity(scrollProgress, 0.64, 0.69, 0.76, 0.82);
 
-  const isHorizonActive = scrollProgress > 0.82;
+  const isHorizonActive = scrollProgress > 0.58;
 
   return (
     <>
@@ -145,11 +146,10 @@ export function PaintingOverlay({
           }}
           aria-hidden="true"
         >
-          <p className="museum-orangerie-kicker">Archive · 2024–2026</p>
-          <h2 className="museum-orangerie-title">THE CODE BECAME THE GALLERY.</h2>
+          <p className="museum-orangerie-kicker">The Portfolio Book</p>
+          <h2 className="museum-orangerie-title">SCROLL TO OPEN</h2>
           <p className="museum-orangerie-desc">
-            Every interface, distributed system, and shader in this collection was designed and
-            built from first principles — quiet craftsmanship beneath responsive motion.
+            Step closer to the table and enter the pages to explore the full portfolio.
           </p>
         </div>
       )}
@@ -189,6 +189,13 @@ export function PaintingOverlay({
 
           <div className="museum-flyto-right">
             <p className="museum-wall-desc">{activeExhibit.note}</p>
+            {activeExhibit.details && activeExhibit.details.length > 0 && (
+              <ul className="museum-flyto-details">
+                {activeExhibit.details.map((item, idx) => (
+                  <li key={idx}>{item}</li>
+                ))}
+              </ul>
+            )}
           </div>
 
           <div className="museum-portal-prompt">
